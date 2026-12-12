@@ -1,19 +1,27 @@
 """A single Blender process for sequential queries. Requires only Python 3.10+."""
 import json
+import math
 import os
 from pathlib import Path
 import queue
 import subprocess
+import sys
 import threading
 
 PREFIX = b"BPY_DIRECT "
+MAX_REQUEST = 65536
 
 
 class Blender:
     """Use as a context manager. One caller at a time."""
 
     def __init__(self, scene=None, *, executable=None, threads=6, timeout=120):
+        if type(threads) is not int or not 1 <= threads <= 1024:
+            raise ValueError("Expected 1 to 1024 threads")
+        if not math.isfinite(timeout) or not 0 < timeout <= threading.TIMEOUT_MAX:
+            raise ValueError("Invalid timeout")
         self.timeout = timeout
+        self._lock = threading.Lock()
         self.replies = queue.Queue()
         self.scratch = scene is None
         command = [executable or os.getenv("BLENDER_BIN") or "blender", "-b",
@@ -47,6 +55,7 @@ class Blender:
         try:
             line = self.replies.get(timeout=self.timeout)
         except queue.Empty as exc:
+            self.process.kill()
             self.close()
             raise TimeoutError("Blender did not respond") from exc
         if line is None:
@@ -58,17 +67,22 @@ class Blender:
 
     def _call(self, op, **fields):
         data = json.dumps(dict(op=op, **fields), separators=(",", ":")).encode()
-        if len(data) > 65536:
+        if len(data) > MAX_REQUEST:
             raise ValueError("Request too large")
-        self.process.stdin.write(data + b"\n")
-        self.process.stdin.flush()
-        return self._receive()
+        with self._lock:
+            if self.process.stdin.closed or self.process.poll() is not None:
+                raise RuntimeError("Blender session is closed")
+            self.process.stdin.write(data + b"\n")
+            self.process.stdin.flush()
+            return self._receive()
 
     def scene(self):
         return self._call("scene")
 
     def heights(self, names, frames):
         """World-space Z in input order. Leaves this process at the last frame."""
+        if isinstance(names, str):
+            raise ValueError("Pass object names as a list, even for one object")
         return self._call("heights", names=list(names), frames=list(frames))
 
     def boxes(self, count):
@@ -100,6 +114,31 @@ class Blender:
         self.close()
 
 
+def run_batch(app, stream, output):
+    """Only public inspection operations are available on the CLI."""
+    number = 0
+    while line := stream.readline(MAX_REQUEST + 2):
+        number += 1
+        try:
+            if len(line.rstrip(b"\r\n")) > MAX_REQUEST:
+                raise ValueError("Request too large")
+            request = json.loads(line.decode("utf-8"))
+            if request == {"op": "scene"}:
+                result = app.scene()
+            elif (isinstance(request, dict) and request.get("op") == "heights"
+                  and set(request) == {"op", "names", "frames"}
+                  and isinstance(request["names"], list)
+                  and isinstance(request["frames"], list)):
+                names = request["names"]
+                result = {"names": names, "rows": app.heights(names, request["frames"])}
+            else:
+                raise ValueError("Expected a scene or heights request")
+            print(json.dumps(result, allow_nan=False, separators=(",", ":")),
+                  file=output, flush=True)
+        except (ValueError, RecursionError) as exc:
+            raise ValueError(f"Line {number}: {exc}") from exc
+
+
 def main():
     import argparse
 
@@ -109,6 +148,7 @@ def main():
     for command, description in [
         ("scene", "Report object count and last frame"),
         ("heights", "Sample object world-space Z across frames"),
+        ("batch", "Read scene and heights requests as JSON Lines from stdin"),
     ]:
         sub = commands.add_parser(command, help=description)
         sub.add_argument("file", nargs="?", help="A .blend file (default: factory scene)")
@@ -118,6 +158,9 @@ def main():
     args = parser.parse_args()
     try:
         with Blender(args.file) as app:
+            if args.command == "batch":
+                run_batch(app, sys.stdin.buffer, sys.stdout)
+                return
             if args.command == "scene":
                 result = app.scene()
             else:

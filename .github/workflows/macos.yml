@@ -1,0 +1,33 @@
+name: Apple Silicon Blender check
+on: workflow_dispatch
+permissions:
+  contents: read
+
+jobs:
+  blender:
+    runs-on: macos-15
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@e797f83bcb11b83ae66e0230d6156d7c80228e7c
+        with:
+          python-version: '3.13'
+      - name: Verify Blender 5.2.3 and test a generated animation
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(uname -m)" = arm64
+          cd "$RUNNER_TEMP"
+          dmg=blender-5.2.3-macos-arm64.dmg
+          curl --fail --location --retry 3 --max-time 240 -o "$dmg" "https://download.blender.org/release/Blender5.2/$dmg"
+          echo "acc05374485a272342d4b323c15ac01953e7f697da2f1bad8af9c3bf087267a4  $dmg" | shasum -a 256 -c -
+          mount="$RUNNER_TEMP/blender-disk"
+          hdiutil attach "$dmg" -nobrowse -readonly -mountpoint "$mount"
+          trap 'hdiutil detach "$mount"' EXIT
+          ditto "$mount/Blender.app" "$RUNNER_TEMP/Blender.app"
+          export BLENDER_BIN="$RUNNER_TEMP/Blender.app/Contents/MacOS/Blender"
+          "$BLENDER_BIN" --version
+          cd "$GITHUB_WORKSPACE"
+          python check_batch.py

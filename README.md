@@ -1,6 +1,6 @@
 # lite-blender-cli
 
-Inspect a Blender scene and sample animated object heights from the terminal. Get JSON back. Keep Blender running from Python when you have more work to do.
+Inspect a Blender scene and sample animated object heights from the terminal. Get JSON back. Keep Blender running across requests with `batch` or the Python API.
 
 **Direct `bpy` won our animation workflow comparison.** On a 3,112-object shot it had the fastest median scene reads and separate pose queries on both Windows and a Mac mini. For 12 poses in one batch it led on Windows and tied Blender Lab on the Mac. The comparison used the original direct client. We then refined that design into this tool and tested the new implementation on Windows.
 
@@ -46,11 +46,22 @@ lite-blender-cli heights shot.blend --names Root Foot --frames 1 12 24
 
 Each row starts with the frame number, followed by world-space Z values in the order requested, rounded to five decimal places. The summary gives the file-wide object count and the active scene's last frame. The CLI prints JSON on success. Errors go to stderr with a nonzero exit code.
 
+### Load once from a shell
+
+Save these two lines as `requests.jsonl` in UTF-8. This example uses the factory scene.
+
+```jsonl
+{"op":"scene"}
+{"op":"heights","names":["Cube"],"frames":[1,12,24]}
+```
+
+On macOS or Linux, run `lite-blender-cli batch < requests.jsonl`. In PowerShell, run `Get-Content requests.jsonl | lite-blender-cli batch`. Add a file after `batch` to use your own scene. The command prints each answer as soon as it is ready. See [batch limits and error handling](USAGE.md#batch-protocol).
+
 ## Why direct Python worked well here
 
 We had a specific question for Blender. Where are these four objects on these twelve frames? The client sends that request down a pipe. The worker resolves the objects once, calls `scene.frame_set` for each frame and returns 48 numbers plus frame IDs. There is no tool discovery, socket listener or separate MCP service in that path.
 
-**The expensive mistake is reopening the file.** Each standalone CLI command pays startup and file load. For repeated checks, use a single Python session. The Windows comparison measured roughly three seconds to load the scene and tens of milliseconds to sample a batch once loaded.
+**The expensive mistake is reopening the file.** Each separate CLI invocation pays startup and file load. For repeated checks, use one `batch` stream or Python session. The Windows comparison measured roughly three seconds to load the scene and tens of milliseconds to sample a batch once loaded.
 
 ```python
 from bpy_direct import Blender
@@ -91,10 +102,11 @@ We also [changed one factor at a time](BENCHMARKS.md#which-changes-helped). Copy
 ```sh
 python results.py
 python -m unittest -v
+python check_batch.py
 python benchmark.py --csv scratch.csv
 python isolate.py --csv paired.csv
 ```
 
-The first command needs only Python and the bundled CSV files. The other three require Blender. See [usage](USAGE.md) to run tests on your own shot. The production scene is private.
+The first command needs only Python and the bundled CSV files. The others require Blender. The batch check generates a temporary animated scene and compares three independent launches with one stream. See [usage](USAGE.md) to run tests on your own shot. The production scene is private.
 
 **Trust boundary.** Open trusted files only. The worker uses factory startup, offline mode and disabled automatic script execution. The command protocol accepts no arbitrary code or save requests. The process runs with your user permissions and provides no OS sandbox.

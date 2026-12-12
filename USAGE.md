@@ -1,6 +1,21 @@
 # Using lite-blender-cli
 
-See the [quick start](README.md#quick-start) for the CLI. The examples below use the repository checkout. A single CLI invocation starts one Blender process and closes it after printing JSON. Use the Python context manager when you need to keep it open.
+See the [quick start](README.md#quick-start) for the CLI. The examples below use the repository checkout. Each CLI invocation starts one Blender process. Use the batch command or Python context manager for multiple queries.
+
+## Batch protocol
+
+`lite-blender-cli batch [file.blend]` reads UTF-8 JSON Lines from stdin and writes one JSON document per line, in order. It keeps a single file open until EOF or the first error. Only two request shapes are accepted.
+
+```jsonl
+{"op":"scene"}
+{"op":"heights","names":["Root","Foot"],"frames":[12,1,12]}
+```
+
+Use 1–64 names and 1–2,048 integer frames in the scene's range. Order and duplicates are preserved. Both the input line excluding its line ending and the normalized worker request must fit in 65,536 bytes. The client escapes non-ASCII characters when forwarding requests.
+
+An invalid request exits with code 2 and reports its line number on stderr. Earlier replies remain valid. The client never retries or skips a failed line. No scratch edits, file changes or script execution can be requested over stdin. The API serializes requests within a session. Close the session after all callers have finished.
+
+Run `python check_batch.py` to test a generated animated cube and time complete CLI invocations. It alternates launch order over four rounds, validates every answer and verifies the file hash after the run. These measurements include process startup, file loading and shutdown. The timings in `benchmark.py` cover work in an already running process.
 
 Use Python 3.10+ on the client and a local Blender executable. The worker uses Blender's bundled Python. Windows testing used Blender 5.2.3 LTS. The new worker has yet to run on macOS.
 
