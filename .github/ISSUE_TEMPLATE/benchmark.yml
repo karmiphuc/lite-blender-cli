@@ -1,0 +1,30 @@
+name: Benchmark feedback
+description: Share measurements, regressions or a challenge to the methodology.
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Contradictory results are useful. Please omit private scenes and machine identifiers. See [the comparison guide](https://github.com/karmiphuc/lite-blender-cli/blob/main/USAGE.md#comparing-warm-runs).
+  - type: dropdown
+    id: workload
+    attributes:
+      label: What did you measure?
+      options:
+        - CLI startup and file loading
+        - Warm worker queries
+        - Individual optimizations
+        - Other workload or methodology
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: What did you find?
+      description: Include the commands, baseline, sample count, median and p95 where available.
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Setup
+      description: Include the revision, OS, CPU, Blender and Python versions, workload and any background load.

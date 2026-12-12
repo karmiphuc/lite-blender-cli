@@ -1,0 +1,15 @@
+name: Suggest an improvement
+description: Propose a workflow, documentation fix or feature.
+body:
+  - type: textarea
+    id: workflow
+    attributes:
+      label: What would you like to do?
+      description: A real example helps. Tell us where you get stuck or spend extra time.
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: What would a good result look like?
+      description: Example commands, output or tradeoffs are welcome.

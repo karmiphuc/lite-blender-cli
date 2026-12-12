@@ -2,6 +2,30 @@
 
 See the [quick start](README.md#quick-start) for the CLI. The examples below use the repository checkout. Each CLI invocation starts one Blender process. Use the batch command or Python context manager for multiple queries.
 
+## Finding Blender
+
+If `blender --version` works, the client will use that executable. Otherwise set `BLENDER_BIN` in the same terminal. Adjust these examples to your installation.
+
+Windows PowerShell
+
+```powershell
+$env:BLENDER_BIN = 'C:\Program Files\Blender Foundation\Blender 5.2\blender.exe'
+```
+
+macOS
+
+```sh
+export BLENDER_BIN=/Applications/Blender.app/Contents/MacOS/Blender
+```
+
+Linux
+
+```sh
+export BLENDER_BIN=/opt/blender/blender
+```
+
+Test the path with `python bpy_direct.py scene`. Replace `lite-blender-cli` with `python bpy_direct.py` in the examples if you use the checkout directly.
+
 ## Batch protocol
 
 `lite-blender-cli batch [file.blend]` reads UTF-8 JSON Lines from stdin and writes one JSON document per line, in order. It keeps a single file open until EOF or the first error. Only two request shapes are accepted.
@@ -10,6 +34,8 @@ See the [quick start](README.md#quick-start) for the CLI. The examples below use
 {"op":"scene"}
 {"op":"heights","names":["Root","Foot"],"frames":[12,1,12]}
 ```
+
+Save the requests as `requests.jsonl`. In a POSIX shell, use `lite-blender-cli batch shot.blend < requests.jsonl`. In PowerShell, use `Get-Content -Encoding utf8 requests.jsonl | lite-blender-cli batch shot.blend`. Change the names and frames to match your shot.
 
 Use 1–64 names and 1–2,048 integer frames in the scene's range. Order and duplicates are preserved. Both the input line excluding its line ending and the normalized worker request must fit in 65,536 bytes. The client escapes non-ASCII characters when forwarding requests.
 
@@ -25,19 +51,35 @@ Set `BLENDER_BIN` to the executable if `blender` is absent from PATH. Run these 
 
 ```sh
 python -m unittest -v
-python benchmark.py --csv scratch.csv
-python isolate.py --csv paired.csv
+python benchmark.py --csv runs/scratch.csv
+python isolate.py --csv runs/paired.csv
 python results.py
 ```
 
 The default benchmark creates independent boxes in three fresh factory sessions. The optional scene test uses your own trusted file. Replace the names and frames with ones present in your file.
 
 ```sh
-python benchmark.py --scene example.blend --names Root Foot --frames 1 12 24 --csv local.csv
-python isolate.py --scene example.blend --names Root Foot --frames 1 12 24 --csv paired-local.csv
+python benchmark.py --scene example.blend --names Root Foot --frames 1 12 24 --csv runs/local.csv
+python isolate.py --scene example.blend --names Root Foot --frames 1 12 24 --csv runs/paired-local.csv
 ```
 
 To include the file inspection test in the unit suite, set `BPY_TEST_SCENE` to your file path. CSV creation fails if the target already exists. The timings include message transport and parsing. Cleanup happens outside the timer. Scene load is excluded.
+
+### Comparing warm runs
+
+Use `--fixture` for a generated animated cube with three known world-space heights. Every round checks the file summary and expected values. A custom scene uses its first round as a reference, which verifies consistency rather than artistic correctness.
+
+```sh
+python benchmark.py --fixture --csv runs/a.csv
+python benchmark.py --fixture --csv runs/b.csv
+python results.py --compare runs/a.csv runs/b.csv
+```
+
+Each round includes two warmups per task. Three rounds produce 75 samples per box workload, plus 150 scene reads and 30 samples per pose workload when using a file. The report uses nearest-rank p95. Negative changes indicate shorter times. Repeat under comparable load and check both median and p95.
+
+Only `benchmark.py` creates the CSV and JSON pair that `--compare` consumes. Preserve the original CSV bytes. Opening and resaving in a spreadsheet can invalidate the checksum. The JSON records the measurement protocol, operating system family, architecture, Python and Blender versions, thread count, code hashes and input/output fingerprints. It omits local paths, object names, coordinates and hostnames. Code hashes can differ across revisions. For an intentional change in workload or runtime, collect a fresh baseline.
+
+The tool cannot verify identical hardware, system load or external files referenced by a scene. Keep them fixed yourself. Record the commit and relevant hardware in your notes. Run folders under `runs/` are ignored by Git. Review any data you share.
 
 ## Using the client
 

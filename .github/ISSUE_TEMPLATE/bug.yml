@@ -1,0 +1,26 @@
+name: Bug report
+description: Tell us what went wrong with a command, installation or result.
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please remove private data. Use [private reporting](https://github.com/karmiphuc/lite-blender-cli/security/advisories/new) for security concerns.
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: How can we reproduce it?
+      description: Share a small command or example using the factory scene where possible.
+    validations:
+      required: true
+  - type: textarea
+    id: observed
+    attributes:
+      label: What did you expect and what happened instead?
+      description: Include a short redacted error message if available.
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Environment
+      placeholder: OS, architecture, Blender version, Python version and CLI version or commit
