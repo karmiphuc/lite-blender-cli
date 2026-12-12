@@ -1,0 +1,16 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "lite-blender-cli"
+version = "0.1.0"
+description = "Read Blender scene summaries and sample animated object heights as JSON."
+readme = "README.md"
+requires-python = ">=3.10"
+
+[project.scripts]
+lite-blender-cli = "bpy_direct:main"
+
+[tool.setuptools]
+py-modules = ["bpy_direct", "_lite_blender_worker"]

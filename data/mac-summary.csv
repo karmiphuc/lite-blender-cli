@@ -1,0 +1,20 @@
+Route,Task,Median_ms,P95_ms
+Blender Lab,MCP startup,929,1287
+Rust Blender MCP (patched),MCP startup,123,128
+Sculta,MCP startup,116,118
+Blender direct,R10 Blender startup,994,1011
+Blender Lab,R10 Blender startup,1004,1004
+Rust Blender MCP (patched),R10 Blender startup,1004,1010
+Blender direct,R10 read,0.18,0.25
+Blender Lab,R10 read,2.83,3.71
+Rust Blender MCP (patched),R10 read,0.45,0.64
+Blender direct,48 boxes,3.28,4.90
+Blender Lab,48 boxes,6.69,7.86
+Rust Blender MCP (patched),48 boxes,4.45,6.85
+Sculta,48 boxes,0.69,0.80
+Blender direct,12 pose calls,134,141
+Blender Lab,12 pose calls,172,184
+Rust Blender MCP (patched),12 pose calls,270,278
+Blender direct,12 poses in one call,127,147
+Blender Lab,12 poses in one call,127,133
+Rust Blender MCP (patched),12 poses in one call,134,145
