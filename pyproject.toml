@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=68"]
+requires = ["setuptools>=77.0.3"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -8,6 +8,15 @@ version = "0.2.0"
 description = "Read Blender scene summaries and sample animated object heights as JSON."
 readme = "README.md"
 requires-python = ">=3.10"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{name = "karmiphuc"}]
+keywords = ["blender", "bpy", "benchmark", "cli"]
+
+[project.urls]
+Repository = "https://github.com/karmiphuc/lite-blender-cli"
+Issues = "https://github.com/karmiphuc/lite-blender-cli/issues"
+Benchmarks = "https://github.com/karmiphuc/lite-blender-cli/blob/main/BENCHMARKS.md"
 
 [project.scripts]
 lite-blender-cli = "bpy_direct:main"

@@ -131,6 +131,10 @@ def main():
     args = parser.parse_args()
     if not (bool(args.scene) == bool(args.names) == bool(args.frames)):
         parser.error("Supply --scene, --names and --frames together")
+    output_path = Path(args.csv)
+    if output_path.exists() or output_path.is_symlink():
+        parser.error(f"Refusing to overwrite {output_path}")
+    output_path.parent.mkdir(parents=True, exist_ok=True)
     rows = launch()
     if args.scene:
         names, frames = args.names, args.frames

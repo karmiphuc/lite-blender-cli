@@ -1,8 +1,10 @@
 """Recompute the published medians and nearest-rank p95s from sample files."""
 from collections import defaultdict
+import argparse
 import csv
 from pathlib import Path
 from statistics import median
+from bench_data import compare
 from math import ceil
 
 DATA = Path(__file__).resolve().parent / "data"
@@ -34,7 +36,7 @@ def pair_counts():
         yield task, a, b, wins, len(routes[a])
 
 
-if __name__ == "__main__":
+def published():
     launches = defaultdict(list)
     with (DATA / "cli-startup.csv").open(newline="") as file:
         for row in csv.DictReader(file):
@@ -51,3 +53,17 @@ if __name__ == "__main__":
     for task, a, b, wins, n in pair_counts():
         print(f"{task} | {b} faster than {a} in {wins}/{n} pairs")
     print("The Mac mini file contains supplied aggregates only.")
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--compare", nargs=2, type=Path, metavar=("BEFORE", "AFTER"),
+                        help="Compare two warm CSV runs with their metadata files")
+    args = parser.parse_args()
+    try:
+        if args.compare:
+            compare(*args.compare)
+        else:
+            published()
+    except (OSError, ValueError, csv.Error) as exc:
+        parser.error(str(exc))
