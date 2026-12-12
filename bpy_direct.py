@@ -85,6 +85,13 @@ class Blender:
             raise ValueError("Pass object names as a list, even for one object")
         return self._call("heights", names=list(names), frames=list(frames))
 
+    def positions(self, names, frames, *, relative_to=None):
+        """Object origins in world space or a reference object's animated local space."""
+        if isinstance(names, str):
+            raise ValueError("Pass object names as a list, even for one object")
+        return self._call("positions", names=list(names), frames=list(frames),
+                          relative_to=relative_to)
+
     def boxes(self, count):
         """Create one row of independent unit meshes in a scratch session."""
         return self._call("boxes", count=count)
@@ -114,6 +121,13 @@ class Blender:
         self.close()
 
 
+def sample_result(app, op, names, frames, relative_to=None):
+    if op == "heights":
+        return {"names": names, "rows": app.heights(names, frames)}
+    rows = app.positions(names, frames, relative_to=relative_to)
+    return {"names": names, "relative_to": relative_to, "rows": rows}
+
+
 def run_batch(app, stream, output):
     """Only public inspection operations are available on the CLI."""
     number = 0
@@ -125,14 +139,15 @@ def run_batch(app, stream, output):
             request = json.loads(line.decode("utf-8"))
             if request == {"op": "scene"}:
                 result = app.scene()
-            elif (isinstance(request, dict) and request.get("op") == "heights"
-                  and set(request) == {"op", "names", "frames"}
-                  and isinstance(request["names"], list)
-                  and isinstance(request["frames"], list)):
-                names = request["names"]
-                result = {"names": names, "rows": app.heights(names, request["frames"])}
+            elif (isinstance(request, dict) and request.get("op") in ("heights", "positions")
+                  and isinstance(request.get("names"), list)
+                  and isinstance(request.get("frames"), list)):
+                extra = set(request) - {"op", "names", "frames"}
+                if extra and (request["op"] != "positions" or extra != {"relative_to"}):
+                    raise ValueError("Unexpected sampling field")
+                result = sample_result(app, **request)
             else:
-                raise ValueError("Expected a scene or heights request")
+                raise ValueError("Expected a scene, heights or positions request")
             print(json.dumps(result, allow_nan=False, separators=(",", ":")),
                   file=output, flush=True)
         except (ValueError, RecursionError) as exc:
@@ -148,13 +163,16 @@ def main():
     for command, description in [
         ("scene", "Report object count and last frame"),
         ("heights", "Sample object world-space Z across frames"),
-        ("batch", "Read scene and heights requests as JSON Lines from stdin"),
+        ("positions", "Sample object origins as XYZ across frames"),
+        ("batch", "Read inspection requests as JSON Lines from stdin"),
     ]:
         sub = commands.add_parser(command, help=description)
         sub.add_argument("file", nargs="?", help="A .blend file (default: factory scene)")
-        if command == "heights":
+        if command in ("heights", "positions"):
             sub.add_argument("--names", nargs="+", required=True)
             sub.add_argument("--frames", nargs="+", type=int, required=True)
+        if command == "positions":
+            sub.add_argument("--relative-to", help="Express XYZ in this object's local space")
     args = parser.parse_args()
     try:
         with Blender(args.file) as app:
@@ -164,7 +182,8 @@ def main():
             if args.command == "scene":
                 result = app.scene()
             else:
-                result = {"names": args.names, "rows": app.heights(args.names, args.frames)}
+                result = sample_result(app, args.command, args.names, args.frames,
+                                       getattr(args, "relative_to", None))
     except (OSError, RuntimeError, ValueError) as exc:
         parser.error(str(exc))
     print(json.dumps(result, allow_nan=False))

@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "lite-blender-cli"
-version = "0.2.0"
-description = "Read Blender scene summaries and sample animated object heights as JSON."
+version = "0.3.0"
+description = "Read Blender scene summaries, heights and relative object positions as JSON."
 readme = "README.md"
 requires-python = ">=3.10"
 license = "MIT"

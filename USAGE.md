@@ -26,13 +26,40 @@ export BLENDER_BIN=/opt/blender/blender
 
 Test the path with `python bpy_direct.py scene`. Replace `lite-blender-cli` with `python bpy_direct.py` in the examples if you use the checkout directly.
 
+## Tracking motion
+
+`positions` samples object origins as XYZ in world space. Add `--relative-to` to express each point in the reference object's coordinate system at the same frame. This accounts for its translation, rotation and scale, even when the sampled object has a different parent.
+
+```sh
+python bpy_direct.py positions --names Cube --relative-to Cube --frames 1 12
+```
+
+The factory cube is at its own origin on both frames.
+
+```json
+{"names": ["Cube"], "relative_to": "Cube", "rows": [[1, [0.0, 0.0, 0.0]], [12, [0.0, 0.0, 0.0]]]}
+```
+
+Each row starts with the frame number, followed by one XYZ triple per requested object in order, rounded to five decimals. The response has `"relative_to": null` for world space. Supply a nonempty reference name from the active scene. If its transform cannot be inverted, for example due to zero scale, the request fails with the object name and frame.
+
+The Python method returns just the rows. Use a marker away from a pivot to track rotation. To check foot contact or prop clearance, inspect the actual geometry in Blender. See [shot checks](skills/blender-mech-scenes/references/shot-checks.md) for an example with a moving torso and planted supports.
+
+```python
+from bpy_direct import Blender
+
+with Blender("shot.blend") as app:
+    print(app.positions(["Wrist"], range(25, 62), relative_to="Hull"))
+    print(app.positions(["LeftHeel", "RightHeel"], range(130, 161)))
+```
+
 ## Batch protocol
 
-`lite-blender-cli batch [file.blend]` reads UTF-8 JSON Lines from stdin and writes one JSON document per line, in order. It keeps a single file open until EOF or the first error. Only two request shapes are accepted.
+`lite-blender-cli batch [file.blend]` reads UTF-8 JSON Lines from stdin and writes one JSON document per line, in order. It keeps a single file open until EOF or the first error. The accepted operations are `scene`, `heights` and `positions`. Only `positions` accepts the optional `relative_to` field. Omit it or use `null` for world space.
 
 ```jsonl
 {"op":"scene"}
 {"op":"heights","names":["Root","Foot"],"frames":[12,1,12]}
+{"op":"positions","names":["Wrist"],"frames":[25,60,61],"relative_to":"Hull"}
 ```
 
 Save the requests as `requests.jsonl`. In a POSIX shell, use `lite-blender-cli batch shot.blend < requests.jsonl`. In PowerShell, use `Get-Content -Encoding utf8 requests.jsonl | lite-blender-cli batch shot.blend`. Change the names and frames to match your shot.
