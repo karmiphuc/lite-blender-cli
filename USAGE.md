@@ -17,7 +17,9 @@ An invalid request exits with code 2 and reports its line number on stderr. Earl
 
 Run `python check_batch.py` to test a generated animated cube and time complete CLI invocations. It alternates launch order over four rounds, validates every answer and verifies the file hash after the run. These measurements include process startup, file loading and shutdown. The timings in `benchmark.py` cover work in an already running process.
 
-Use Python 3.10+ on the client and a local Blender executable. The worker uses Blender's bundled Python. Windows testing used Blender 5.2.3 LTS. The new worker has yet to run on macOS.
+## Running the benchmarks
+
+Use Python 3.10+ on the client and a local Blender executable. The worker uses Blender's bundled Python. Windows and hosted macOS testing used Blender 5.2.3 LTS.
 
 Set `BLENDER_BIN` to the executable if `blender` is absent from PATH. Run these commands from the unpacked directory.
 

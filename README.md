@@ -2,13 +2,15 @@
 
 Inspect a Blender scene and sample animated object heights from the terminal. Get JSON back. Keep Blender running across requests with `batch` or the Python API.
 
-**Direct `bpy` won our animation workflow comparison.** On a 3,112-object shot it had the fastest median scene reads and separate pose queries on both Windows and a Mac mini. For 12 poses in one batch it led on Windows and tied Blender Lab on the Mac. The comparison used the original direct client. We then refined that design into this tool and tested the new implementation on Windows.
+**Three queries, one file load.** On a 3,112-object animation, a scene summary and two sets of height samples took **3.38 seconds** in one Windows CLI session versus **10.04 seconds** across three launches. The saving comes from reusing Blender. We checked all 48 sampled values and the file hash.
+
+**Direct `bpy` won our original animation workflow comparison.** It had the fastest median scene reads and separate pose queries on Windows and a Mac mini. For 12 poses in one batch it led on Windows and tied Blender Lab on the Mac. We refined that design into this tool and tested the CLI on Windows and a [hosted Apple Silicon runner](https://github.com/karmiphuc/lite-blender-cli/actions/runs/48982101106).
 
 [Quick start](#quick-start) · [Python API](USAGE.md) · [Benchmarks and limitations](BENCHMARKS.md) · [Raw data](data)
 
 ## Quick start
 
-You need Python 3.10+ and a local Blender installation. We tested Blender 5.2.3 LTS on Windows. The client uses the Python standard library. Blender supplies `bpy`.
+You need Python 3.10+ and a local Blender installation. We tested Blender 5.2.3 LTS on Windows and macOS arm64. The client uses the Python standard library. Blender supplies `bpy`.
 
 ```sh
 git clone https://github.com/karmiphuc/lite-blender-cli.git

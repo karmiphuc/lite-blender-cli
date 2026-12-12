@@ -35,6 +35,15 @@ def pair_counts():
 
 
 if __name__ == "__main__":
+    launches = defaultdict(list)
+    with (DATA / "cli-startup.csv").open(newline="") as file:
+        for row in csv.DictReader(file):
+            launches[row["Platform"], row["Scene"]].append(
+                (float(row["Separate_seconds"]), float(row["Batch_seconds"])))
+    for (platform, scene), pairs in launches.items():
+        a, b = map(median, zip(*pairs))
+        print(f"{platform} {scene} | separate {a:.2f} s, batch {b:.2f} s, "
+              f"{1-b/a:.0%} saved, batch faster in {sum(y < x for x, y in pairs)}/{len(pairs)} pairs")
     for f in ("windows-samples.csv", "windows-replay.csv", "windows-isolation.csv"):
         print(f, " | median / p95 in milliseconds")
         for (task, route), (m, p, n) in sorted(stats(f).items()):

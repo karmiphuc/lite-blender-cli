@@ -1,0 +1,13 @@
+Platform,Scene,Round,Order,Separate_seconds,Batch_seconds
+Windows,Generated,1,separate-batch,9.0083,2.3756
+Windows,Generated,2,batch-separate,8.0792,3.3282
+Windows,Generated,3,separate-batch,9.1704,2.3674
+Windows,Generated,4,batch-separate,8.0850,3.3849
+macOS arm64 hosted,Generated,1,separate-batch,5.1778,1.3644
+macOS arm64 hosted,Generated,2,batch-separate,3.4496,1.3395
+macOS arm64 hosted,Generated,3,separate-batch,3.7715,1.1207
+macOS arm64 hosted,Generated,4,batch-separate,3.6375,1.0580
+Windows,R10,1,separate-batch,9.6028,3.8437
+Windows,R10,2,batch-separate,10.4706,2.8701
+Windows,R10,3,separate-batch,9.6759,3.8553
+Windows,R10,4,batch-separate,10.4077,2.9106

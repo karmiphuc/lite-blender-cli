@@ -4,7 +4,24 @@
 
 [Usage](USAGE.md) · [Windows samples](data/windows-samples.csv) · [Mac mini summary](data/mac-summary.csv) · [Replay](data/windows-replay.csv) · [Paired experiments](data/windows-isolation.csv)
 
-There are three experiments here. The first compared four routes, including an older direct client. The second compared two direct implementations. The third changed one factor at a time. Each run had a different baseline. Compare within each experiment.
+We measured CLI startup separately from three earlier experiments covering four routes, two direct implementations and individual optimizations. Each run had a different baseline. Compare within each experiment.
+
+## CLI v0.2.0 · three queries from a shell
+
+Median wall time in **seconds** over four paired rounds, alternating order. Each side returned the same three JSON results. Timings include launching the client, starting Blender, loading the file, executing the queries, collecting stdout and shutting down. [All 12 pairs](data/cli-startup.csv) are included.
+
+| Platform | Input | Three launches | One batch | Time saved |
+|---|---|---:|---:|---:|
+| Windows x64 | Private R10 | 10.04 s | 3.38 s | 66% |
+| Windows x64 | Generated cube | 8.55 s | 2.85 s | 67% |
+| Hosted macOS 15 arm64 | Generated cube | 3.70 s | 1.23 s | 67% |
+
+The batch was faster in all 12 pairs. It avoided two startup and shutdown cycles. It still evaluated the requested frames. In the separate warm-process experiment below, grouping requests inside an already open session had little effect on median time.
+
+- **Generated scene.** Run [check_batch.py](check_batch.py) with Blender 5.2.3. It creates a temporary animated cube, then uses the source CLI for a scene read and two three-frame queries. The second includes a repeated frame in reverse order. Both systems passed six integration tests and checked 24 responses against expected values. Windows used Python 3.13.13. [GitHub Actions](https://github.com/karmiphuc/lite-blender-cli/actions/runs/48982101106) used Python 3.13.17 on Apple Silicon. The hosted run is independent of the Mac mini comparison.
+- **Private scene.** The installed Windows CLI ran a scene summary followed by the first six and last six frames listed under How we measured. All eight sets matched the recorded scene summary and 48 world-space heights. File hashes matched before and after both workloads. No new private-scene result is available for macOS.
+
+These were fresh processes with ordinary OS caching. We did not flush caches or measure a first-ever install. Four rounds describe these workloads and cannot establish a tail-latency guarantee.
 
 ## What won, and where
 
@@ -60,7 +77,7 @@ Sculta's fast repeated shapes prompted a second change. Blender now builds a uni
 
 The median batched time improved in all four rounds. **Pose p95 got worse**, especially for separate calls. With 40 measurements per route the nearest-rank p95 is the third largest value. We would use batches for throughput and measure again before committing to a latency target.
 
-The replay was a separate run with different baseline timings. Compare only the two columns within that run. The new worker has Windows results only. We did not measure it rendering. Several changes landed together, so the replay measures their combined effect.
+The replay was a separate Windows run with different baseline timings. Compare only the two columns within that run. We did not measure the new worker rendering. Several changes landed together, so the replay measures their combined effect.
 
 In this replay the original geometry check recorded only X position and vertex and face counts. Its adapter filled in zero Y/Z coordinates and one mesh user by construction. The next experiment reads the actual coordinates, geometry and mesh ownership for **both** variants.
 
