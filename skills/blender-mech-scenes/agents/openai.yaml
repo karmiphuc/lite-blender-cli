@@ -1,0 +1,4 @@
+interface:
+  display_name: "Blender Mech Scenes"
+  short_description: "Build and check heavy mechanical character shots"
+  default_prompt: "Use $blender-mech-scenes to block, animate and verify a grounded mech performance in Blender."

@@ -4,7 +4,7 @@
 [![Apple Silicon](https://github.com/karmiphuc/lite-blender-cli/actions/workflows/macos.yml/badge.svg)](https://github.com/karmiphuc/lite-blender-cli/actions/workflows/macos.yml)
 [MIT](LICENSE) · [Usage](USAGE.md) · [Benchmarks](BENCHMARKS.md) · [Contributing](CONTRIBUTING.md)
 
-Inspect Blender files from the terminal, sample object heights across an animation, and measure how changes affect your workflow. The client uses Python's standard library and talks to a local Blender process over pipes. No add-on or server setup is required.
+Inspect Blender files from the terminal, track animated objects in world or local space, and measure how changes affect your workflow. The client uses Python's standard library and talks to a local Blender process over pipes. No add-on or server setup is required.
 
 **Load once for repeated queries.** On a 3,112-object animation, a scene summary and two sets of height samples took a median **3.38 seconds** in one Windows CLI session versus **10.04 seconds** across three launches. All 48 sampled heights matched. [See the four paired rounds and limitations](BENCHMARKS.md#cli-v020--three-queries-from-a-shell).
 
@@ -34,7 +34,13 @@ Use a trusted file and replace the object names with ones from the active scene.
 ```sh
 lite-blender-cli scene shot.blend
 lite-blender-cli heights shot.blend --names Root Foot --frames 1 12 24
+lite-blender-cli positions shot.blend --names Foot --frames 1 12 24
+lite-blender-cli positions shot.blend --names Wrist --relative-to Hull --frames 1 12 24
 ```
+
+Is a planted foot sliding sideways? Check its world XYZ. Is a wrist reaching while the torso turns? Use the torso as the [reference object](USAGE.md#tracking-motion). A wrist can rise in world space while staying parked against the torso.
+
+For a worked example, see the [Blender mech scenes skill](skills/blender-mech-scenes/SKILL.md) and its [shot checks](skills/blender-mech-scenes/references/shot-checks.md). The skill is a readable guide in the checkout. It covers clay construction, joint clearance, weight transfer, camera framing and sound cues.
 
 For multiple requests, use [JSON Lines batch mode](USAGE.md#batch-protocol) or keep a Python session open.
 

@@ -12,7 +12,7 @@ faces = [(0, 1, 3, 2), (4, 6, 7, 5), (0, 4, 5, 1),
          (2, 3, 7, 6), (0, 2, 6, 4), (1, 5, 7, 3)]
 
 
-def heights(names, frames):
+def sample_objects(names, frames):
     if (not isinstance(names, list) or not 1 <= len(names) <= 64
             or not all(isinstance(n, str) and n for n in names)):
         raise ValueError("Expected 1 to 64 object names")
@@ -20,12 +20,37 @@ def heights(names, frames):
             or not all(type(f) is int and scene.frame_start <= f <= scene.frame_end
                        for f in frames)):
         raise ValueError("Expected 1 to 2048 integer frames in the scene range")
-    objects = [scene.objects[name] for name in names]
+    return [scene.objects[name] for name in names]
+
+
+def heights(names, frames):
+    objects = sample_objects(names, frames)
     rows = []
     for frame in frames:
         scene.frame_set(frame)
         rows.append([scene.frame_current] + [
             round(o.matrix_world.translation.z, 5) for o in objects])
+    return rows
+
+
+def positions(names, frames, relative_to=None):
+    objects = sample_objects(names, frames)
+    if relative_to is not None and (not isinstance(relative_to, str) or not relative_to):
+        raise ValueError("Expected a nonempty reference object name")
+    reference = scene.objects[relative_to] if relative_to is not None else None
+    rows = []
+    for frame in frames:
+        scene.frame_set(frame)
+        origins = [o.matrix_world.translation for o in objects]
+        if reference is not None:
+            try:
+                inverse = reference.matrix_world.inverted()
+            except ValueError as exc:
+                raise ValueError(
+                    f"Cannot invert {relative_to!r} at frame {frame}") from exc
+            origins = [inverse @ p for p in origins]
+        rows.append([scene.frame_current] + [
+            [round(value, 5) for value in p] for p in origins])
     return rows
 
 
@@ -50,6 +75,8 @@ def dispatch(request):
     op = request.pop("op")
     if op == "heights":
         return heights(**request)
+    if op == "positions":
+        return positions(**request)
     if op == "scene" and not request:
         return {"total": len(bpy.data.objects), "last": scene.frame_end}
     if scratch:

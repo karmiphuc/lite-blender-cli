@@ -1,13 +1,36 @@
 """Integration tests. Pass a trusted file as BPY_TEST_SCENE for inspection checks."""
-import json
+import hashlib
 import io
+import json
 import os
 from pathlib import Path
 import subprocess
 import sys
+import tempfile
 import unittest
 
 from bpy_direct import Blender, run_batch
+
+
+MOVING_FRAME = """
+import bpy, math, sys
+hull = bpy.data.objects.new("Hull", None)
+bpy.context.scene.collection.objects.link(hull)
+cube = bpy.data.objects["Cube"]
+cube.parent = hull
+for frame in (1, 12, 13, 14):
+    if frame == 12:
+        hull.location = (10, -3, 4)
+        hull.rotation_euler.z = math.pi / 2
+        hull.scale = (2, 3, 1)
+    if frame == 14:
+        hull.scale.x = 0
+    for prop in ("location", "rotation_euler", "scale"):
+        hull.keyframe_insert(data_path=prop, frame=frame)
+    cube.location = (1 if frame < 13 else 1.5, 2, 3)
+    cube.keyframe_insert(data_path="location", frame=frame)
+bpy.ops.wm.save_as_mainfile(filepath=sys.argv[-1])
+"""
 
 
 class Integration(unittest.TestCase):
@@ -15,6 +38,7 @@ class Integration(unittest.TestCase):
         requests = [
             {"op": "scene"},
             {"op": "heights", "names": ["Cube"], "frames": [2, 1, 2]},
+            {"op": "positions", "names": ["Cube"], "frames": [2], "relative_to": "Cube"},
             {"op": "boxes", "count": 1},
             {"op": "scene"},
         ]
@@ -22,14 +46,18 @@ class Integration(unittest.TestCase):
         proc = subprocess.run(command, input="\n".join(map(json.dumps, requests)),
                               text=True, capture_output=True, timeout=150)
         self.assertEqual(proc.returncode, 2, proc.stderr)
-        self.assertIn("Line 3", proc.stderr)
+        self.assertIn("Line 4", proc.stderr)
         self.assertEqual([json.loads(x) for x in proc.stdout.splitlines()],
                          [{"total": 3, "last": 250},
-                          {"names": ["Cube"], "rows": [[2, 0], [1, 0], [2, 0]]}])
+                          {"names": ["Cube"], "rows": [[2, 0], [1, 0], [2, 0]]},
+                          {"names": ["Cube"], "relative_to": "Cube", "rows": [[2, [0, 0, 0]]]}])
 
     def test_invalid_batch_input(self):
         for data in [b'{', b'[]', b'\xff', b'{"op":"exec"}', b'{"op":"scene","x":1}',
                      b'{"op":"heights","names":"Cube","frames":[1]}',
+                     b'{"op":"heights","names":["Cube"],"frames":[1],"relative_to":"Cube"}',
+                     b'{"op":"positions","names":["Cube"],"frames":[1],"save":true}',
+                     b'{"op":"positions","names":["Cube"],"frames":1}',
                      b'{"op":"scene"}' + b' ' * 65536]:
             with self.subTest(data=data[:30]), self.assertRaisesRegex(ValueError, "Line 1"):
                 run_batch(None, io.BytesIO(data), io.StringIO())
@@ -47,22 +75,55 @@ class Integration(unittest.TestCase):
                                 capture_output=True, timeout=150)
         self.assertEqual(json.loads(result.stdout),
                          {"names": ["Cube"], "rows": [[24, 0], [1, 0]]})
+        pos = subprocess.run(command + ["positions", "--names", "Cube", "--frames", "1"],
+                             check=True, capture_output=True, timeout=150)
+        self.assertEqual(json.loads(pos.stdout),
+                         {"names": ["Cube"], "relative_to": None, "rows": [[1, [0, 0, 0]]]})
         bad = subprocess.run(command + ["scene", "missing.txt"],
                              capture_output=True, timeout=10)
         self.assertEqual(bad.returncode, 2)
         self.assertFalse(bad.stdout)
         self.assertIn(b"error:", bad.stderr)
 
+    def test_moving_reference(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "Moving frame.blend"
+            subprocess.run([os.getenv("BLENDER_BIN") or "blender", "-b", "--factory-startup",
+                            "--disable-autoexec", "--offline-mode", "--python-exit-code", "1",
+                            "--python-expr", MOVING_FRAME, "--", path],
+                           check=True, stdout=subprocess.DEVNULL, timeout=120)
+            before = hashlib.sha256(path.read_bytes()).digest()
+            with Blender(path) as app:
+                self.assertEqual(app.positions(["Cube"], [1, 12, 13]),
+                                 [[1, [1, 2, 3]], [12, [4, -1, 7]], [13, [4, 0, 7]]])
+                # The hull turns before the cube moves, then the cube slides at constant Z.
+                self.assertEqual(app.positions(["Cube", "Hull", "Cube"], [12, 1, 13, 12],
+                                               relative_to="Hull"),
+                                 [[f, [x, 2, 3], [0, 0, 0], [x, 2, 3]]
+                                  for f, x in [(12, 1), (1, 1), (13, 1.5), (12, 1)]])
+                with self.assertRaisesRegex(ValueError, "Hull.*frame 14"):
+                    app.positions(["Cube"], [12, 14], relative_to="Hull")
+                self.assertEqual(app.heights(["Cube"], [12, 13]), [[12, 7], [13, 7]])
+            self.assertEqual(hashlib.sha256(path.read_bytes()).digest(), before)
+
     def test_scratch(self):
         with Blender() as app:
             initial = app.scene()
             with self.assertRaises(ValueError):
                 app.heights("Cube", [1])
+            with self.assertRaises(ValueError):
+                app.positions("Cube", [1])
+            for name in ["", "absent", True, ["Cube"]]:
+                with self.subTest(reference=name), self.assertRaises(ValueError):
+                    app.positions(["Cube"], [1], relative_to=name)
             for op, params in [
                 ("exec", {"code": "1+1"}), ("save", {}), ("scene", {"extra": 1}),
                 ("boxes", {"count": True}), ("boxes", {"count": 4097}),
                 ("heights", {"names": ["missing"], "frames": [1]}),
                 ("heights", {"names": ["Cube"], "frames": [0]}),
+                ("positions", {"names": ["Cube"], "frames": [True]}),
+                ("positions", {"names": ["Cube"] * 65, "frames": [1]}),
+                ("positions", {"names": ["Cube"], "frames": [1] * 2049}),
             ]:
                 with self.subTest(op=op, params=params), self.assertRaises(ValueError):
                     app._call(op, **params)
