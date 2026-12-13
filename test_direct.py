@@ -10,6 +10,7 @@ import tempfile
 import unittest
 
 from bpy_direct import Blender, run_batch
+from check_landing import measure
 
 
 MOVING_FRAME = """
@@ -33,7 +34,75 @@ bpy.ops.wm.save_as_mainfile(filepath=sys.argv[-1])
 """
 
 
+LANDING = """
+import bpy, math, sys
+
+def marker(name, parent=None):
+    obj = bpy.data.objects.new(name, None)
+    bpy.context.scene.collection.objects.link(obj)
+    obj.parent = parent
+    return obj
+
+deck = marker("Deck")
+hull = marker("Hull", deck)
+heel = marker("Heel", deck)
+toe = marker("Toe", deck)
+for i, (surface, gap) in enumerate([(0, 4), (-.5, 4), (-1, 2), (-1, 2.5)]):
+    deck.location.x = i
+    deck.rotation_euler.z = math.pi / 2 * i
+    deck.keyframe_insert(data_path="rotation_euler", frame=130+i)
+    hull.location.z = surface + gap
+    heel.location = (-1, 0, surface)
+    toe.location = (1.03, .04, surface) if i == 1 else (1, 0, surface)
+    for obj in (deck, hull, heel, toe):
+        obj.keyframe_insert(data_path="location", frame=130+i)
+bpy.ops.wm.save_as_mainfile(filepath=sys.argv[-1])
+"""
+
+
+def save_fixture(path, script):
+    subprocess.run([os.getenv("BLENDER_BIN") or "blender", "-b", "--factory-startup",
+                    "--disable-autoexec", "--offline-mode", "--python-exit-code", "1",
+                    "--python-expr", script, "--", path],
+                   check=True, stdout=subprocess.DEVNULL, timeout=120)
+
+
 class Integration(unittest.TestCase):
+    def test_first_peak_on_equal_excursions(self):
+        rows = [[frame, [0, 0, 2], [x, 0, 0]]
+                for frame, x in enumerate([1.0, .9, 1.1], 10)]
+        result = measure(rows, 2)
+        self.assertEqual(result["peak_xy_drift"], .1)
+        self.assertEqual(result["drift_frame"], 11)
+
+    def test_landing(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "Landing test.blend"
+            save_fixture(path, LANDING)
+            before = hashlib.sha256(path.read_bytes()).digest()
+            command = [sys.executable, Path(__file__).with_name("check_landing.py"), path,
+                       "--body", "Hull", "--supports", "Heel", "Toe", "--contact", "130"]
+            out = subprocess.check_output(command + ["--end", "133", "--relative-to", "Deck"],
+                                          timeout=150)
+            heel = {"peak_xy_drift": 0, "drift_frame": 130, "min_dz": -1, "max_dz": 0,
+                    "gap_closed": 2, "minimum_gap_frame": 132, "gap_recovered": .5}
+            toe = dict(heel, peak_xy_drift=.05, drift_frame=131)
+            self.assertEqual(json.loads(out), {
+                "body": "Hull", "relative_to": "Deck", "contact": 130, "end": 133,
+                "supports": {"Heel": heel, "Toe": toe},
+            })
+            # In world space the whole deck moves, with no gap change on the first step.
+            world = json.loads(subprocess.check_output(command + ["--end", "131"], timeout=150))
+            self.assertIsNone(world["relative_to"])
+            self.assertGreater(world["supports"]["Heel"]["peak_xy_drift"], 1)
+            self.assertEqual(world["supports"]["Heel"]["gap_closed"], 0)
+            for extra in (["--end", "130"], ["--end", "2178"],
+                          ["--end", "133", "--relative-to", "Toe"]):
+                bad = subprocess.run(command + extra, capture_output=True, timeout=10)
+                self.assertEqual(bad.returncode, 2)
+                self.assertFalse(bad.stdout)
+            self.assertEqual(hashlib.sha256(path.read_bytes()).digest(), before)
+
     def test_batch(self):
         requests = [
             {"op": "scene"},
@@ -88,10 +157,7 @@ class Integration(unittest.TestCase):
     def test_moving_reference(self):
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / "Moving frame.blend"
-            subprocess.run([os.getenv("BLENDER_BIN") or "blender", "-b", "--factory-startup",
-                            "--disable-autoexec", "--offline-mode", "--python-exit-code", "1",
-                            "--python-expr", MOVING_FRAME, "--", path],
-                           check=True, stdout=subprocess.DEVNULL, timeout=120)
+            save_fixture(path, MOVING_FRAME)
             before = hashlib.sha256(path.read_bytes()).digest()
             with Blender(path) as app:
                 self.assertEqual(app.positions(["Cube"], [1, 12, 13]),

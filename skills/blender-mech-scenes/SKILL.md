@@ -1,6 +1,6 @@
 ---
 name: blender-mech-scenes
-description: Block, model, rig and direct original or supplied mechanical characters in Blender. Use for giant robots, hard-surface walkers, heavy landings, hand-held props, folding assemblies, planted supports, cue timing or shot continuity. Includes read-only motion checks with lite-blender-cli.
+description: Block, model, rig and direct original or supplied mechanical characters in Blender. Use for giant robots, hard-surface walkers, heavy landings, staged destruction, nearby human performers, hand-held props, folding assemblies, planted supports, cue timing or shot continuity. Includes read-only motion checks with lite-blender-cli.
 ---
 
 # Blender mech scenes
@@ -39,5 +39,7 @@ Frame the extremes of the motion. Track the highest point of a folding assembly 
 ## Prove the shot and leave it editable
 
 Use [Shot checks](references/shot-checks.md) for a worked timing example, a runnable Python check of independent motion and planted supports, and the limits of origin measurements.
+
+For a heavy landing, [review the impact](references/impact-review.md). Separate the travel of the surface from the compression of the body. Keep the silhouette readable through contact, give nearby people an action that establishes scale, then check the retimed animation and audio in the delivery timeline.
 
 Review a short, full-speed export with sound before the expensive pass. Change one cause at a time. Save a new render directory for each changed range and verify both seams before reusing unaffected frames. Reopen the saved project with its packaged dependencies, check the exported frame count and listen to the decoded cue. Keep a concise record of the working take, unresolved visual limits and how to rebuild it.
