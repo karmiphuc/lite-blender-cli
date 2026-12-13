@@ -52,6 +52,27 @@ with Blender("shot.blend") as app:
     print(app.positions(["LeftHeel", "RightHeel"], range(130, 161)))
 ```
 
+## Checking a landing
+
+Run [check_landing.py](check_landing.py) from the checkout. It uses one read-only `positions` query. Put a marker on the sprung body and one each on the heel and toe. Choose a span when both should stay loaded. Check the heel separately if the toe lands later.
+
+```sh
+python check_landing.py shot.blend --body Hull --supports Heel Toe --contact 130 --end 160
+```
+
+This samples every integer frame from contact through end, inclusive. Use 2 to 2,048 frames and up to 63 supports. By default Z is world up. For a moving surface add `--relative-to Deck` and use a reference with its local Z perpendicular to the surface. The coordinates then use the deck's units. Changing scale on the reference changes the measurements.
+
+The JSON report gives each marker its own entry under `supports`. All distances use the chosen coordinate system. Ties at the reported five-decimal precision go to the earliest frame.
+
+| Fields | Meaning |
+|---|---|
+| `peak_xy_drift`, `drift_frame` | Largest planar displacement from the contact position and its first frame. A slip that returns to the start still registers. |
+| `min_dz`, `max_dz` | Lowest and highest vertical offsets from the marker's contact height. A sinking surface can give a negative minimum with zero planar drift. |
+| `gap_closed`, `minimum_gap_frame` | Decrease from the initial body Z minus marker Z to its minimum, and the first frame of that minimum. Moving both down together leaves the gap unchanged. |
+| `gap_recovered` | Rise in that gap from the minimum to the last frame. This includes any overshoot. |
+
+Use the reported frames to inspect the pose. A tilting body can change the gap, and a pivot can move a toe without the heel slipping. The script reports measurements, leaving tolerances to the shot. See the [worked example](skills/blender-mech-scenes/references/impact-review.md#read-the-landing).
+
 ## Batch protocol
 
 `lite-blender-cli batch [file.blend]` reads UTF-8 JSON Lines from stdin and writes one JSON document per line, in order. It keeps a single file open until EOF or the first error. The accepted operations are `scene`, `heights` and `positions`. Only `positions` accepts the optional `relative_to` field. Omit it or use `null` for world space.

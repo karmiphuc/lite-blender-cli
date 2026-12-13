@@ -40,7 +40,7 @@ lite-blender-cli positions shot.blend --names Wrist --relative-to Hull --frames 
 
 Is a planted foot sliding sideways? Check its world XYZ. Is a wrist reaching while the torso turns? Use the torso as the [reference object](USAGE.md#tracking-motion). A wrist can rise in world space while staying parked against the torso.
 
-For a worked example, see the [Blender mech scenes skill](skills/blender-mech-scenes/SKILL.md) and its [shot checks](skills/blender-mech-scenes/references/shot-checks.md). The skill is a readable guide in the checkout. It covers clay construction, joint clearance, weight transfer, camera framing and sound cues.
+For a heavy landing, use the [landing check](USAGE.md#checking-a-landing) in the checkout to measure horizontal drift, vertical travel and the change in height between the body and each foot. The [Blender mech scenes skill](skills/blender-mech-scenes/SKILL.md) covers modeling, staging and [checking the finished shot](skills/blender-mech-scenes/references/impact-review.md).
 
 For multiple requests, use [JSON Lines batch mode](USAGE.md#batch-protocol) or keep a Python session open.
 
